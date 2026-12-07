@@ -1,18 +1,31 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>cmyk</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cmyk</title>
 </head>
 <body>
-  <div>
-    <button id="pen" aria-pressed="true">pen</button>
-    <button id="eraser" aria-pressed="false">eraser</button>
-  </div>
+    <div>
+        <button class="tool-btn" data-tool="pen" aria-pressed="true">pen</button>
+        <button class="tool-btn" data-tool="pencil" aria-pressed="false">pencil</button>
+        <button class="tool-btn" data-tool="highlighter" aria-pressed="false">highlighter</button>
+        <button class="tool-btn" data-tool="eraser" aria-pressed="false">eraser</button>
+        
+        <button id="undo" disabled>undo</button>
+        <button id="redo" disabled>redo</button>
+        
+        <button id="page-prev" disabled>prev</button>
+        <span id="page-count">1 / 1</span>
+        <button id="page-next" disabled>next</button>
+        <button id="page-add">+ page</button>
+    </div>
 
-  <canvas id="layer-ink" width="800" height="600" style="border: 1px solid #181818; touch-action: none;"></canvas>
+    <div id="stage" style="position: relative; width: 800px; height: 600px; border: 1px solid #181818; touch-action: none;">
+        <canvas id="layer-highlight" width="800" height="600" style="position: absolute; inset: 0; opacity: 0.5; pointer-events: none;"></canvas>
+        <canvas id="layer-ink" width="800" height="600" style="position: absolute; inset: 0;"></canvas>
+    </div>
 
-  <script src="app.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>
