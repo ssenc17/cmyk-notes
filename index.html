@@ -2,28 +2,47 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>cmyk</title>
 </head>
-<body>
-    <div>
-        <button class="tool-btn" data-tool="pen" aria-pressed="true">pen</button>
-        <button class="tool-btn" data-tool="pencil" aria-pressed="false">pencil</button>
-        <button class="tool-btn" data-tool="highlighter" aria-pressed="false">highlighter</button>
-        <button class="tool-btn" data-tool="eraser" aria-pressed="false">eraser</button>
-        
-        <button id="undo" disabled>undo</button>
-        <button id="redo" disabled>redo</button>
-        
-        <button id="page-prev" disabled>prev</button>
-        <span id="page-count">1 / 1</span>
-        <button id="page-next" disabled>next</button>
-        <button id="page-add">+ page</button>
-    </div>
+<body style="margin: 0; overflow: hidden;">
+    <div id="editor" style="position: fixed; inset: 0;">
+        <div id="stage" style="position: absolute; inset: 0; touch-action: none;">
+            <canvas id="layer-template" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
+            <canvas id="layer-highlight" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.5; pointer-events: none;"></canvas>
+            <canvas id="layer-ink" style="position: absolute; inset: 0; width: 100%; height: 100%;"></canvas>
+            <div id="eraser-ring" hidden style="position: absolute; border: 1px solid #181818; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;"></div>
+        </div>
 
-    <div id="stage" style="position: relative; width: 800px; height: 600px; border: 1px solid #181818; touch-action: none;">
-        <canvas id="layer-highlight" width="800" height="600" style="position: absolute; inset: 0; opacity: 0.5; pointer-events: none;"></canvas>
-        <canvas id="layer-ink" width="800" height="600" style="position: absolute; inset: 0;"></canvas>
+        <div style="position: fixed; top: 8px; left: 8px; z-index: 10; background: #fff; padding: 4px; border: 1px solid #181818;">
+            <button class="tool-btn" data-tool="pen" aria-pressed="true">pen</button>
+            <button class="tool-btn" data-tool="pencil" aria-pressed="false">pencil</button>
+            <button class="tool-btn" data-tool="highlighter" aria-pressed="false">highlighter</button>
+            <button class="tool-btn" data-tool="eraser" aria-pressed="false">eraser</button>
+            
+            <button id="undo" disabled>undo</button>
+            <button id="redo" disabled>redo</button>
+            
+            <select id="template-select">
+                <option value="blank">blank</option>
+                <option value="lined" selected>lined</option>
+                <option value="dotted">dotted</option>
+                <option value="grid">grid</option>
+            </select>
+        </div>
+
+        <div style="position: fixed; bottom: 8px; left: 8px; z-index: 10; background: #fff; padding: 4px; border: 1px solid #181818;">
+            <button id="page-prev" disabled>prev</button>
+            <span id="page-count">1 / 1</span>
+            <button id="page-next" disabled>next</button>
+            <button id="page-add">+ page</button>
+            <button id="page-delete" disabled>delete page</button>
+            
+            <button id="zoom-out">-</button>
+            <button id="zoom-level">100%</button>
+            <button id="zoom-in">+</button>
+            <button id="zoom-fit">fit</button>
+        </div>
     </div>
 
     <script src="app.js"></script>
