@@ -4,9 +4,45 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>cmyk</title>
+    <style>[hidden] { display: none !important; }</style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 </head>
-<body style="margin: 0; overflow: hidden;">
-    <div id="editor" style="position: fixed; inset: 0;">
+<body style="margin: 0; font-family: sans-serif;">
+    <div id="library" style="display: flex; min-height: 100vh;">
+        <aside id="sidebar" style="width: 220px; border-right: 1px solid #181818; padding: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong>cmyk</strong>
+                <button id="side-new-folder">+ folder</button>
+                <button id="side-close">x</button>
+            </div>
+            <nav style="margin-top: 12px;">
+                <a id="nav-all" class="row" href="#">all notes <span id="all-count"></span></a>
+                <ul id="folder-list" style="list-style: none; padding: 0;"></ul>
+            </nav>
+            <div id="offline-status" style="font-size: 12px; margin-top: 20px;"></div>
+        </aside>
+        <div id="scrim" hidden></div>
+
+        <main style="flex: 1; padding: 16px;">
+            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <div>
+                    <button id="side-open">sidebar</button>
+                    <span id="lib-title" style="font-size: 20px; font-weight: bold;">my notes</span>
+                </div>
+                <button class="new-btn">+ new</button>
+            </header>
+
+            <ul id="folder-cells" style="list-style: none; padding: 0; display: flex; gap: 8px; flex-wrap: wrap;"></ul>
+            <ul id="lib-grid" style="list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px;"></ul>
+
+            <div id="lib-empty" hidden>
+                <p id="lib-empty-text"></p>
+                <button class="new-btn">+ new</button>
+            </div>
+        </main>
+    </div>
+
+    <div id="editor" hidden style="position: fixed; inset: 0;">
         <div id="stage" style="position: absolute; inset: 0; touch-action: none;">
             <canvas id="layer-template" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
             <canvas id="layer-highlight" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.5; pointer-events: none;"></canvas>
@@ -14,29 +50,34 @@
             <div id="eraser-ring" hidden style="position: absolute; border: 1px solid #181818; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;"></div>
         </div>
 
-        <div style="position: fixed; top: 8px; left: 8px; z-index: 10; background: #fff; padding: 4px; border: 1px solid #181818;">
+        <header style="position: fixed; top: 8px; left: 8px; right: 8px; z-index: 10; display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 6px; border: 1px solid #181818;">
+            <div>
+                <button id="ed-back">back</button>
+                <strong id="ed-title"></strong>
+            </div>
+            <div>
+                <button id="undo" disabled>undo</button>
+                <button id="redo" disabled>redo</button>
+                <button id="template-btn">template</button>
+            </div>
+            <div>
+                <button id="export-pdf">export pdf</button>
+            </div>
+        </header>
+
+        <aside id="dock" style="position: fixed; left: 8px; top: 50%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; gap: 6px; background: #fff; padding: 6px; border: 1px solid #181818;">
             <button class="tool-btn" data-tool="pen" aria-pressed="true">pen</button>
             <button class="tool-btn" data-tool="pencil" aria-pressed="false">pencil</button>
             <button class="tool-btn" data-tool="highlighter" aria-pressed="false">highlighter</button>
             <button class="tool-btn" data-tool="eraser" aria-pressed="false">eraser</button>
-            
-            <button id="undo" disabled>undo</button>
-            <button id="redo" disabled>redo</button>
-            
-            <select id="template-select">
-                <option value="blank">blank</option>
-                <option value="lined" selected>lined</option>
-                <option value="dotted">dotted</option>
-                <option value="grid">grid</option>
-            </select>
-        </div>
+        </aside>
 
-        <div style="position: fixed; bottom: 8px; left: 8px; z-index: 10; background: #fff; padding: 4px; border: 1px solid #181818;">
+        <div style="position: fixed; bottom: 8px; left: 8px; z-index: 10; background: #fff; padding: 6px; border: 1px solid #181818;">
             <button id="page-prev" disabled>prev</button>
             <span id="page-count">1 / 1</span>
             <button id="page-next" disabled>next</button>
             <button id="page-add">+ page</button>
-            <button id="page-delete" disabled>delete page</button>
+            <button id="page-more">...</button>
             
             <button id="zoom-out">-</button>
             <button id="zoom-level">100%</button>
@@ -44,6 +85,22 @@
             <button id="zoom-fit">fit</button>
         </div>
     </div>
+
+    <div id="menu" role="menu" hidden style="position: fixed; z-index: 30; background: #fff; border: 1px solid #181818; padding: 4px; display: flex; flex-direction: column; gap: 4px;"></div>
+
+    <dialog id="dialog">
+        <form method="dialog">
+            <h3 id="dialog-title"></h3>
+            <p id="dialog-message" hidden></p>
+            <label><input id="dialog-input" type="text" /></label>
+            <div style="margin-top: 12px; display: flex; gap: 8px; justify-content: flex-end;">
+                <button value="cancel" formnovalidate>cancel</button>
+                <button id="dialog-ok" value="ok">ok</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="toast" hidden style="position: fixed; bottom: 16px; right: 16px; z-index: 40; background: #181818; color: #fff; padding: 8px 12px;"></div>
 
     <script src="app.js"></script>
 </body>
