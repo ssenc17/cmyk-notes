@@ -1,107 +1,141 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>cmyk</title>
-    <style>[hidden] { display: none !important; }</style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap" rel="stylesheet">
+
+    <script defer src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"
+    integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3"
+    crossorigin="anonymous"></script>
+    <script defer src="app.js"></script>
 </head>
-<body style="margin: 0; font-family: sans-serif;">
-    <div id="library" style="display: flex; min-height: 100vh;">
-        <aside id="sidebar" style="width: 220px; border-right: 1px solid #181818; padding: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong>cmyk</strong>
-                <button id="side-new-folder">+ folder</button>
-                <button id="side-close">x</button>
+<body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <filter id="wobble" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.7" xChannelSelector="R" yChannelSelector="G"/></filter>
+        <filter id="wobble2" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.9" xChannelSelector="G" yChannelSelector="R"/></filter>
+
+        <filter id="sq1" x="-10%" y="-30%" width="120%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.024 0.028" numOctaves="1" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+        <filter id="sq2" x="-10%" y="-30%" width="120%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.026 0.02" numOctaves="1" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.6" xChannelSelector="G" yChannelSelector="R"/></filter>
+        <filter id="sq3" x="-10%" y="-30%" width="120%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.02 0.025" numOctaves="1" seed="17" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="B"/></filter>
+        <filter id="sq-line" x="-100%" y="-2%" width="300%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.015 0.02" numOctaves="1" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5.5" xChannelSelector="R" yChannelSelector="G"/></filter>
+        <filter id="wobble-tool" x="-8%" y="-20%" width="116%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="1" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+    </svg>
+    
+    <div id="library">
+        <aside id="sidebar" aria-label="folders">
+            <div class="side-head">
+                <span class="brand" aria-label="cmyk"><b class="c">c</b><b class="m">m</b><b class="y">y</b><b class="k">k</b></span>
+                <button class="icon-btn" id="side-close" aria-label="collapse sidebar" data-icon="panelClose"></button>
             </div>
-            <nav style="margin-top: 12px;">
-                <a id="nav-all" class="row" href="#">all notes <span id="all-count"></span></a>
-                <ul id="folder-list" style="list-style: none; padding: 0;"></ul>
-            </nav>
-            <div id="offline-status" style="font-size: 12px; margin-top: 20px;"></div>
+            <a class="row" id="nav-all" href="#"><span data-icon="notes"></span><span class="label">my notes</span><span class="count" id="all-count"></span></a>
+            <div class="side-section">
+                <span>folders</span>
+                <button class="icon-btn small" id="side-new-folder" aria-label="new folder" data-icon="folderPlus"></button>
+            </div>
+            <ul id="folder-list"></ul>
+            <div class="side-foot">
+                <a class="credit" href="https://github.com/ssenc17" target="_blank" rel="noopener">made by sreeja :)</a>
+            </div>
+            
         </aside>
-        <div id="scrim" hidden></div>
-
-        <main style="flex: 1; padding: 16px;">
-            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                <div>
-                    <button id="side-open">sidebar</button>
-                    <span id="lib-title" style="font-size: 20px; font-weight: bold;">my notes</span>
-                </div>
-                <button class="new-btn">+ new</button>
+        <div id="scrim"></div>
+        
+        <main id="main">
+            <header class="lib-head">
+                <button class="icon-btn" id="side-open" aria-label="show sidebar" data-icon="panelOpen"></button>
+                <h1 id="lib-title">my notes</h1>
+                <span class="spacer"></span>
+                <button class="head-cell new-btn" aria-haspopup="menu"><span data-icon="plus"></span>new</button>
             </header>
-
-            <ul id="folder-cells" style="list-style: none; padding: 0; display: flex; gap: 8px; flex-wrap: wrap;"></ul>
-            <ul id="lib-grid" style="list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px;"></ul>
-
-            <div id="lib-empty" hidden>
-                <p id="lib-empty-text"></p>
-                <button class="new-btn">+ new</button>
+            <div class="sortline">sorted by last edited</div>
+            <div class="scroll">
+                <ul id="folder-cells" aria-label="folders"></ul>
+                <ul id="lib-grid"></ul>
+                <div id="lib-empty" hidden>
+                    <span data-icon="notebook"></span>
+                    <p id="lib-empty-text"></p>
+                </div>
             </div>
         </main>
     </div>
-
-    <div id="editor" hidden style="position: fixed; inset: 0;">
-        <div id="stage" style="position: absolute; inset: 0; touch-action: none;">
-            <canvas id="layer-template" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;"></canvas>
-            <canvas id="layer-highlight" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.5; pointer-events: none;"></canvas>
-            <canvas id="layer-ink" style="position: absolute; inset: 0; width: 100%; height: 100%;"></canvas>
-            <div id="eraser-ring" hidden style="position: absolute; border: 1px solid #181818; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;"></div>
+    
+    <section id="editor" hidden>
+        <div id="stage">
+            <canvas id="layer-template"></canvas>
+            <canvas id="layer-highlight"></canvas>
+            <canvas id="layer-ink"></canvas>
+            <div id="eraser-ring" hidden></div>
         </div>
-
-        <header style="position: fixed; top: 8px; left: 8px; right: 8px; z-index: 10; display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 6px; border: 1px solid #181818;">
-            <div>
-                <button id="ed-back">back</button>
-                <strong id="ed-title"></strong>
-            </div>
-            <div>
-                <button id="undo" disabled>undo</button>
-                <button id="redo" disabled>redo</button>
-                <button id="template-btn">template</button>
-            </div>
-            <div>
-                <button id="export-pdf">export pdf</button>
-            </div>
-        </header>
-
-        <aside id="dock" style="position: fixed; left: 8px; top: 50%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; gap: 6px; background: #fff; padding: 6px; border: 1px solid #181818;">
-            <button class="tool-btn" data-tool="pen" aria-pressed="true">pen</button>
-            <button class="tool-btn" data-tool="pencil" aria-pressed="false">pencil</button>
-            <button class="tool-btn" data-tool="highlighter" aria-pressed="false">highlighter</button>
-            <button class="tool-btn" data-tool="eraser" aria-pressed="false">eraser</button>
+        
+        <aside id="dock" aria-label="tools">
+            <button class="tool-btn" data-tool="pen" aria-label="pen"></button>
+            <button class="tool-btn" data-tool="pencil" aria-label="pencil"></button>
+            <button class="tool-btn" data-tool="highlighter" aria-label="highlighter"></button>
+            <button class="tool-btn" data-tool="eraser" aria-label="eraser"></button>
         </aside>
-
-        <div style="position: fixed; bottom: 8px; left: 8px; z-index: 10; background: #fff; padding: 6px; border: 1px solid #181818;">
-            <button id="page-prev" disabled>prev</button>
-            <span id="page-count">1 / 1</span>
-            <button id="page-next" disabled>next</button>
-            <button id="page-add">+ page</button>
-            <button id="page-more">...</button>
-            
-            <button id="zoom-out">-</button>
-            <button id="zoom-level">100%</button>
-            <button id="zoom-in">+</button>
-            <button id="zoom-fit">fit</button>
+        <button id="dock-tab" aria-label="hide tools"></button>
+        
+        <div id="tool-pop" role="group" aria-label="ink and size" hidden>
+            <div class="pop-row" id="pop-colors">
+                <button class="swatch" data-color="#0096C7" aria-label="cyan">c</button>
+                <button class="swatch" data-color="#D90467" aria-label="magenta">m</button>
+                <button class="swatch" data-color="#F4B400" aria-label="yellow">y</button>
+                <button class="swatch" data-color="#181818" aria-label="black">k</button>
+            </div>
+            <div class="pop-row" id="pop-sizes">
+                <button class="sizedot" data-size="0" aria-label="small"><i></i></button>
+                <button class="sizedot" data-size="1" aria-label="medium"><i></i></button>
+                <button class="sizedot" data-size="2" aria-label="large"><i></i></button>
+            </div>
         </div>
-    </div>
-
-    <div id="menu" role="menu" hidden style="position: fixed; z-index: 30; background: #fff; border: 1px solid #181818; padding: 4px; display: flex; flex-direction: column; gap: 4px;"></div>
-
+        
+        <header id="topbar">
+            <button class="icon-btn" id="ed-back" aria-label="back to library" data-icon="chevronLeft"></button>
+            <h2 id="ed-title"></h2>
+            <span class="spacer"></span>
+            <button class="icon-btn" id="undo" aria-label="undo" data-icon="undo"></button>
+            <button class="icon-btn" id="redo" aria-label="redo" data-icon="redo"></button>
+            <button class="icon-btn" id="template-btn" aria-label="page template" aria-haspopup="menu" data-icon="lined"></button>
+            <button class="icon-btn" id="export-pdf" aria-label="export PDF" aria-haspopup="menu" data-icon="share"></button>
+        </header>
+        
+        <div id="bottombar">
+            <div id="zoombar" class="group">
+                <button class="icon-btn" id="zoom-out" aria-label="zoom out" data-icon="minus"></button>
+                <button id="zoom-level" aria-label="reset zoom to 100%">100%</button>
+                <button class="icon-btn" id="zoom-in" aria-label="zoom in" data-icon="plus"></button>
+                <button class="icon-btn" id="zoom-fit" aria-label="show all" data-icon="focus"></button>
+            </div>
+            <nav id="pagebar" class="group" aria-label="pages">
+                <button class="icon-btn" id="page-prev" aria-label="previous page" data-icon="chevronLeft"></button>
+                <output id="page-count">1 / 1</output>
+                <button class="icon-btn" id="page-next" aria-label="next page" data-icon="chevronRight"></button>
+                <button class="icon-btn" id="page-add" aria-label="add page" data-icon="plusSquare"></button>
+                <button class="icon-btn" id="page-more" aria-label="more options" aria-haspopup="menu" data-icon="more"></button>
+            </nav>
+        </div>
+    </section>
+    
+    <div id="menu" role="menu" hidden></div>
+    
     <dialog id="dialog">
         <form method="dialog">
             <h3 id="dialog-title"></h3>
-            <p id="dialog-message" hidden></p>
-            <label><input id="dialog-input" type="text" /></label>
-            <div style="margin-top: 12px; display: flex; gap: 8px; justify-content: flex-end;">
-                <button value="cancel" formnovalidate>cancel</button>
-                <button id="dialog-ok" value="ok">ok</button>
-            </div>
+            <p id="dialog-message"></p>
+            <div class="field"><input id="dialog-input" type="text" maxlength="60" autocomplete="off" aria-label="name"></div>
+            <menu>
+                <button class="pill ghost" value="cancel" formnovalidate>cancel</button>
+                <button class="pill" value="ok" id="dialog-ok">ok</button>
+            </menu>
         </form>
     </dialog>
-
-    <div id="toast" hidden style="position: fixed; bottom: 16px; right: 16px; z-index: 40; background: #181818; color: #fff; padding: 8px 12px;"></div>
-
-    <script src="app.js"></script>
+    
+    <div id="toast" role="status" hidden></div>
 </body>
 </html>
