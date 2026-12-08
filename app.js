@@ -638,9 +638,21 @@ async function flushSave() {
 // stroke rendering
 function replay(hl, ink, stroke, complete) {
     const n = stroke.points.length;
+    if (stroke.tool === 'highlighter') {
+        const temp = scratch(hl.canvas.width, hl.canvas.height);
+        temp.setTransform(hl.getTransform());
+        for (let i = 0; i < n; i++) drawSegment(temp, ink, stroke, i);
+        hl.save();
+        hl.setTransform(1, 0, 0, 1, 0, 0);
+        hl.globalAlpha = 0.42;
+        hl.drawImage(temp.canvas, 0, 0);
+        hl.restore();
+        return;
+    }
     for (let i = 0; i < n; i++) drawSegment(hl, ink, stroke, i);
     if (complete) drawTail(hl, ink, stroke);
 }
+
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 function widthAt(stroke, p) {
     const [, , pressure, tilt] = p;
@@ -754,7 +766,7 @@ function chisel(ctx, a, b, width, color) {
     };
 
     const hull = half(points).concat(half([...points].reverse()));
-    
+
     ctx.fillStyle = color;
     ctx.beginPath();
     hull.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
@@ -820,8 +832,10 @@ function composite(target, strokes, scale, ox, oy) {
     paintStrokes(hl, ink, strokes, scale, ox, oy);
     target.save();
     target.setTransform(1, 0, 0, 1, 0, 0);
-    target.globalAlpha = 0.5; target.drawImage(hl.canvas, 0, 0);
-    target.globalAlpha = 1;   target.drawImage(ink.canvas, 0, 0);
+    target.globalCompositeOperation = 'multiply';
+    target.drawImage(hl.canvas, 0, 0);
+    target.globalCompositeOperation = 'source-over';
+    target.drawImage(ink.canvas, 0, 0);
     target.restore();
 }
 
@@ -1192,7 +1206,8 @@ stage.addEventListener('pointerdown', (e) => {
     let lastMove = performance.now();
     sound.start(state.tool);
 
-    drawSegment(layers.highlight, layers.ink, state.stroke, 0);
+    if (state.stroke.tool === 'highlighter') renderNow();
+    else drawSegment(layers.highlight, layers.ink, state.stroke, 0);
     moveRing(e);
 });
 
@@ -1224,14 +1239,15 @@ stage.addEventListener('pointermove', (e) => {
         const point = toPoint(sample), last = state.stroke.points.at(-1);
         if (Math.hypot(point[0] - last[0], point[1] - last[1]) < spacing) continue;
         state.stroke.points.push(point);
-        drawSegment(layers.highlight, layers.ink, state.stroke, state.stroke.points.length - 1);
+        if (state.stroke.tool !== 'highlighter') drawSegment(layers.highlight, layers.ink, state.stroke, state.stroke.points.length - 1);
 
         const now = performance.now();
-    const dt = Math.max(1, now - lastMove);
-    const speed = Math.hypot(point[0] - last[0], point[1] - last[1]) / (dt / 16);
-    sound.move(state.tool, speed, point[2]);
-    lastMove = now;
+        const dt = Math.max(1, now - lastMove);
+        const speed = Math.hypot(point[0] - last[0], point[1] - last[1]) / (dt / 16);
+        sound.move(state.tool, speed, point[2]);
+        lastMove = now;
     }
+    if (state.stroke.tool === 'highlighter') renderNow();
 });
 
 function release(e) {
