@@ -106,6 +106,160 @@ const get = (s, key) => tx(s, 'readonly', (o) => o(s).get(key));
 const all = (s) => tx(s, 'readonly', (o) => o(s).getAll());
 const put = (s, value) => tx(s, 'readwrite', (o) => { o(s).put(value); });
 
+// web audio paper friction & ui clicks
+const sound = (() => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const PROFILE = {
+        pen: { noise: 'white', f: 1850, q: 1.4, peak: 0.045 },
+        pencil: { noise: 'grain', f: 1450, q: 1.1, peak: 0.048 },
+        highlighter: { noise: 'white', f: 720, q: 0.7, peak: 0.038 },
+        eraser: { noise: 'white', f: 420, q: 0.6, peak: 0.028 },
+    };
+    let ctx = null, master = null, enabled = true, scratch = null;
+    const buffers = {};
+    try { enabled = localStorage.getItem('cmyk-sound') !== '0'; } catch { /* optional */ }
+
+    function unlock() {
+        if (!AC || (ctx && ctx.state === 'running')) return;
+        if (!ctx) {
+            try { ctx = new AC(); } catch { return; }
+            master = ctx.createGain();
+            master.gain.value = 0.9;
+            master.connect(ctx.destination);
+        }
+        ctx.resume?.().catch(() => {});
+        const silent = ctx.createBufferSource();
+        silent.buffer = ctx.createBuffer(1, 1, 22050);
+        silent.connect(ctx.destination);
+        silent.start(0);
+    }
+    for (const type of ['touchend', 'pointerup', 'click', 'keydown']) {
+        document.addEventListener(type, unlock, { capture: true, passive: true });
+    }
+
+    const ready = () => enabled && ctx && ctx.state === 'running';
+
+    function noise(kind) {
+        if (buffers[kind]) return buffers[kind];
+        const length = ctx.sampleRate * 2;
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const d = buffer.getChannelData(0);
+        if (kind === 'white') {
+            for (let i = 0; i < length; i++) d[i] = Math.random() * 2 - 1;
+        } else {
+            const span = kind === 'rub' ? new Array(30, 260) : new Array(6, 60);
+            for (let i = 0; i < length;) {
+                const run = span[0] + Math.floor(Math.random() * (span[1] - span[0]));
+                const level = kind === 'rub' ? 0.35 + Math.random() * 0.45 : 0.45 + Math.random() * 0.55;
+                for (let j = 0; j < run && i < length; j++, i++) d[i] = (Math.random() * 2 - 1) * level;
+            }
+        }
+        return (buffers[kind] = buffer);
+    }
+
+    function burst(time, tone, level) {
+        const jitter = 0.92 + Math.random() * 0.16;
+        const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), g = ctx.createGain();
+        src.buffer = noise('white');
+        band.type = 'bandpass';
+        band.frequency.value = 1900 * jitter * tone;
+        band.Q.value = 2.2;
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.exponentialRampToValueAtTime(0.22 * level, time + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
+        src.connect(band);
+        band.connect(g);
+        g.connect(master);
+        src.start(time, Math.random());
+        src.stop(time + 0.05);
+
+        const o = ctx.createOscillator(), og = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(190 * jitter * tone, time);
+        o.frequency.exponentialRampToValueAtTime(70, time + 0.04);
+        og.gain.setValueAtTime(0.0001, time);
+        og.gain.exponentialRampToValueAtTime(0.16 * level, time + 0.003);
+        og.gain.exponentialRampToValueAtTime(0.0001, time + 0.06);
+        o.connect(og);
+        og.connect(master);
+        o.start(time);
+        o.stop(time + 0.08);
+    }
+
+    function apply(s) {
+        const n = clamp(s.speed / 2, 0, 1);
+        const p = PROFILE[s.tool];
+        const t = ctx.currentTime;
+        const level = n < 0.04 ? 0 : p.peak * Math.pow(n, 0.75) * (0.55 + 0.45 * s.pressure);
+        s.gain.gain.setTargetAtTime(level, t, 0.02);
+        s.band.frequency.setTargetAtTime(p.f * (0.8 + 0.5 * n), t, 0.04);
+    }
+
+    return {
+        isEnabled: () => enabled,
+        click(kind = 'tap') {
+            unlock();
+            if (!ready()) return;
+            const t = ctx.currentTime;
+            burst(t, kind === 'tool' ? 0.85 : 1, 1);
+            if (kind === 'tool') burst(t + 0.055, 1.15, 0.55);
+        },
+        start(tool, pressure = 0.5) {
+            this.stop();
+            unlock();
+            if (!ready()) return;
+            const p = PROFILE[tool] || PROFILE.pen;
+            const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), gain = ctx.createGain();
+            src.buffer = noise(p.noise);
+            src.loop = true;
+            src.playbackRate.value = 0.95 + Math.random() * 0.1;
+            band.type = 'bandpass';
+            band.frequency.value = p.f;
+            band.Q.value = p.q;
+            gain.gain.value = 0;
+            src.connect(band);
+            band.connect(gain);
+            gain.connect(master);
+            src.start(0, Math.random() * 1.5);
+            scratch = { src, band, gain, tool, speed: 0, pressure, last: performance.now() };
+            scratch.timer = setInterval(() => {
+                if (performance.now() - scratch.last > 45) {
+                    scratch.speed = 0;
+                    apply(scratch);
+                }
+            }, 30);
+        },
+        move(tool, speed, pressure = 0.5) {
+            if (!scratch) return;
+            scratch.speed = scratch.speed * 0.5 + (speed / 16) * 0.5;
+            scratch.pressure = pressure;
+            scratch.last = performance.now();
+            apply(scratch);
+        },
+        stop() {
+            if (!scratch) return;
+            const s = scratch;
+            scratch = null;
+            clearInterval(s.timer);
+            s.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+            s.src.stop(ctx.currentTime + 0.15);
+        },
+        toggle() {
+            enabled = !enabled;
+            try { localStorage.setItem('cmyk-sound', enabled ? '1' : '0'); } catch { /* optional */ }
+            if (!enabled) this.stop();
+            return enabled;
+        },
+    };
+})();
+
+document.addEventListener('pointerdown', (e) => {
+    const target = e.target.closest?.('button, a.row, [role="menuitem"]');
+    if (!target || target.disabled || target.classList.contains('tool-btn') || target.hasAttribute('data-sound')) return;
+    sound.click('tap');
+}, true);
+
+
 // state
 const state = {
     folder: null,
@@ -996,6 +1150,8 @@ function moveRing(e) {
     ring.hidden = false;
 }
 
+let lastMove = 0;
+
 stage.addEventListener('pointerdown', (e) => {
     e.preventDefault();
 
@@ -1032,6 +1188,10 @@ stage.addEventListener('pointerdown', (e) => {
     document.body.classList.add('drawing');
     const toolColor = state.colors[state.tool] || INKS.K;
     state.stroke = { tool: state.tool, color: state.tool === 'highlighter' && toolColor === INKS.K ? HIGHLIGHT : toolColor, width: SIZES[state.tool][state.sizes[state.tool]], seed: (Math.random() * 1e9) | 0, points: [toPoint(e)] };
+    
+    let lastMove = performance.now();
+    sound.start(state.tool);
+
     drawSegment(layers.highlight, layers.ink, state.stroke, 0);
     moveRing(e);
 });
@@ -1065,6 +1225,12 @@ stage.addEventListener('pointermove', (e) => {
         if (Math.hypot(point[0] - last[0], point[1] - last[1]) < spacing) continue;
         state.stroke.points.push(point);
         drawSegment(layers.highlight, layers.ink, state.stroke, state.stroke.points.length - 1);
+
+        const now = performance.now();
+    const dt = Math.max(1, now - lastMove);
+    const speed = Math.hypot(point[0] - last[0], point[1] - last[1]) / (dt / 16);
+    sound.move(state.tool, speed, point[2]);
+    lastMove = now;
     }
 });
 
@@ -1103,6 +1269,8 @@ function finishStroke() {
     
     state.redo.delete(state.page.id);
     
+    sound.stop();
+
     queueSave(state.page);
     syncControls();
 }
@@ -1197,10 +1365,25 @@ function openPop() {
     pop.style.top = clamp(r.top + r.height / 2 - h / 2, 64, Math.max(64, innerHeight - h - 60)) + 'px';
 }
 
+function syncSound() {
+    const on = sound.isEnabled();
+    document.querySelectorAll('[data-sound]').forEach((b) => {
+        b.innerHTML = icon(on ? 'volume' : 'volumeOff');
+        b.setAttribute('aria-label', on ? 'mute sounds' : 'unmute sounds');
+    });
+}
+
+document.querySelectorAll('[data-sound]').forEach((b) => b.addEventListener('click', () => {
+    sound.toggle();
+    syncSound();
+}));
+
 document.querySelectorAll('.tool-btn').forEach((b) => {
     b.addEventListener('click', () => {
         const same = state.tool === b.dataset.tool;
         state.tool = b.dataset.tool;
+
+        sound.click('tool');
 
         $('eraser-ring').hidden = true;
         
@@ -1405,6 +1588,11 @@ async function start() {
     window.addEventListener('pagehide', () => { finishStroke(); flushSave(); });
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) return;
+        finishStroke();
+        flushSave();
+        touches.clear();
+        endGesture();
+        sound.stop();
     });
     new ResizeObserver(() => { closeMenu(); if (!state.stroke) resize(); }).observe(stage);
     syncControls();

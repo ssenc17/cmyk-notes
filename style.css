@@ -1099,10 +1099,13 @@ dialog menu {
     .tool-btn {
         position: relative;
     }
+    :is(.icon-btn, .tool-btn, #dock-tab)[aria-label]:hover {
+        z-index: 60;
+    }
     :is(.icon-btn, .tool-btn, #dock-tab)[aria-label]:hover::after {
         content: attr(aria-label);
         position: absolute;
-        z-index: 50;
+        z-index: 60;
         pointer-events: none;
         padding: 4px 12px;
         font-size: 16px;
@@ -1119,12 +1122,12 @@ dialog menu {
         left: 50%;
         transform: translateX(-50%);
     }
-    :is(#topbar, #pagebar, .lib-head, .card) .icon-btn:last-child[aria-label]:hover::after {
+    :is(#topbar, #pagebar, .lib-head, .card, .side-head, .side-section, #folder-list, .side-foot) .icon-btn:last-child[aria-label]:hover::after {
         left: auto;
         right: 0;
         transform: none;
     }
-    #bottombar .icon-btn[aria-label]:hover::after {
+    :is(#bottombar, .side-foot) .icon-btn[aria-label]:hover::after {
         top: auto;
         bottom: calc(100% + 6px);
     }
